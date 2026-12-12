@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.20)
+project(rb_test C)
+add_executable(test_rb interface.c ../../Core/Src/ringbuf.c)
+target_include_directories(test_rb PRIVATE ../../Core/Inc)
+target_compile_definitions(test_rb PRIVATE RB_SIZE=8)
