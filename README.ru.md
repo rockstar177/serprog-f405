@@ -22,7 +22,7 @@
 | 4 | `O_SPIOP`, `S_SPI_FREQ`, `S_PIN_STATE` — чтение SPI-флешек | в планах |
 | 5 | Доступ по EDI к ENE KB9012 (только чтение) | в планах |
 
-Сейчас прошивка работает как USB-эхо: всё, что отправлено в `/dev/ttyACM0`, возвращается без изменений.
+The current firmware answers basic serprog commands; flashrom does not recognise it yet.
 
 ## Железо
 

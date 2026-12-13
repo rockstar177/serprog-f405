@@ -22,7 +22,7 @@ Work in progress.
 | 4 | `O_SPIOP`, `S_SPI_FREQ`, `S_PIN_STATE` — reading SPI flash chips | planned |
 | 5 | EDI access to ENE KB9012 (read-only) | planned |
 
-The current firmware is a USB echo: everything sent to `/dev/ttyACM0` comes back unchanged.
+The current firmware answers basic serprog commands; flashrom does not recognise it yet.
 
 ## Hardware
 
