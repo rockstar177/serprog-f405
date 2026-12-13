@@ -18,11 +18,12 @@
 |---|---|---|
 | 1 | Тактирование, светодиод, отладочный вывод в UART | ✔ |
 | 2 | USB CDC с кольцевыми буферами RX/TX и управлением потоком (NAK) | ✔ |
-| 3 | Команды опроса serprog (`NOP`, `Q_IFACE`, `Q_CMDMAP`, `Q_PGMNAME`, …) | в работе ... |
+| 3 | Команды опроса serprog (`NOP`, `Q_IFACE`, `Q_CMDMAP`, `Q_PGMNAME`, …) | ✔ |
 | 4 | `O_SPIOP`, `S_SPI_FREQ`, `S_PIN_STATE` — чтение SPI-флешек | в планах |
 | 5 | Доступ по EDI к ENE KB9012 (только чтение) | в планах |
+| 6 | I2C/SMBus доступ по I2C1 (PB8/PB9), например чтение параметров батареи ноутбука | в планах |
 
-The current firmware answers basic serprog commands; flashrom does not recognise it yet.
+flashrom опрееляет программатор; SPI операции ещё не реализованы.
 
 ## Железо
 

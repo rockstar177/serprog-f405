@@ -18,11 +18,12 @@ Work in progress.
 |---|---|---|
 | 1 | Clocks, LED, UART debug output | ✔ |
 | 2 | USB CDC with RX/TX ring buffers and flow control (NAK) | ✔ |
-| 3 | serprog query commands (`NOP`, `Q_IFACE`, `Q_CMDMAP`, `Q_PGMNAME`, …) | in progress... |
+| 3 | serprog query commands (`NOP`, `Q_IFACE`, `Q_CMDMAP`, `Q_PGMNAME`, …) | ✔ |
 | 4 | `O_SPIOP`, `S_SPI_FREQ`, `S_PIN_STATE` — reading SPI flash chips | planned |
 | 5 | EDI access to ENE KB9012 (read-only) | planned |
+| 6 | I2C/SMBus access on I2C1 (PB8/PB9), e.g. reading a smart battery | planned |
 
-The current firmware answers basic serprog commands; flashrom does not recognise it yet.
+flashrom detects the programmer; SPI operations are not implemented yet.
 
 ## Hardware
 
