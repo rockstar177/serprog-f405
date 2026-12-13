@@ -29,6 +29,7 @@
 #include <stdio.h>
 #include "ringbuf.h"
 #include "usbd_cdc_if.h"
+#include "serprog.h"
 #include <inttypes.h>
 /* USER CODE END Includes */
 
@@ -119,7 +120,6 @@ int main(void)
 
     /* USER CODE BEGIN 3 */
     static uint8_t tx[63];
-    static uint8_t buffer;
     static uint32_t tx_len;
     if(HAL_GetTick()- t_last >= 500)
     {
@@ -139,8 +139,7 @@ int main(void)
         rx_paused = 0;
         USBD_CDC_ReceivePacket(&hUsbDeviceFS);
     }
-    while (rb_count(&tx_rb) < RB_SIZE && rb_get(&rx_rb, &buffer))
-        rb_put(&tx_rb, buffer);
+    serprog_poll();
   }
   /* USER CODE END 3 */
 }
