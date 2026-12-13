@@ -18,7 +18,7 @@ Work in progress.
 |---|---|---|
 | 1 | Clocks, LED, UART debug output | ✔ |
 | 2 | USB CDC with RX/TX ring buffers and flow control (NAK) | ✔ |
-| 3 | serprog query commands (`NOP`, `Q_IFACE`, `Q_CMDMAP`, `Q_PGMNAME`, …) | in progress |
+| 3 | serprog query commands (`NOP`, `Q_IFACE`, `Q_CMDMAP`, `Q_PGMNAME`, …) | in progress... |
 | 4 | `O_SPIOP`, `S_SPI_FREQ`, `S_PIN_STATE` — reading SPI flash chips | planned |
 | 5 | EDI access to ENE KB9012 (read-only) | planned |
 
