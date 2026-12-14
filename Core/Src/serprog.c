@@ -67,16 +67,16 @@ void serprog_poll(void)
         break;
         case S_CMD_Q_CMDMAP:
         {
-            uint8_t zeros[32]={0};
+            uint8_t map[32]={0};
             rb_put(&tx_rb, S_ACK);
             static const uint8_t cmds[] = { S_CMD_NOP, S_CMD_Q_SERBUF, S_CMD_Q_CMDMAP, S_CMD_Q_IFACE, S_CMD_SYNCNOP, S_CMD_Q_PGMNAME, S_CMD_S_BUSTYPE, S_CMD_Q_BUSTYPE };
             for (int j = 0; j < sizeof(cmds); ++j)
             {
                 uint8_t c = cmds[j];
-                zeros[c >> 3] |= 1 << (c & 7);
+                map[c >> 3] |= 1 << (c & 7);
             }
             for (int i = 0; i < 32; ++i)
-                rb_put(&tx_rb,zeros[i]);
+                rb_put(&tx_rb, map[i]);
         }
         break;
         default:

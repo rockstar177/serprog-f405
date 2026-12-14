@@ -30,6 +30,7 @@
 #include "ringbuf.h"
 #include "usbd_cdc_if.h"
 #include "serprog.h"
+#include "spi_port.h"
 #include <inttypes.h>
 /* USER CODE END Includes */
 
@@ -82,6 +83,7 @@ int main(void)
 
   /* USER CODE BEGIN 1 */
     static uint32_t t_last;
+  uint8_t answer[3] = {0};
   /* USER CODE END 1 */
 
   /* MCU Configuration--------------------------------------------------------*/
@@ -111,6 +113,13 @@ int main(void)
   printf("boot\r\n");
   rb_init(&rx_rb);
   rb_init(&tx_rb);
+  spi_cs(true);
+  spi_xfer(0x9F);
+  for (int i = 0; i < 3; ++i)
+      answer[i] = spi_xfer(0xff);
+  spi_cs(false);
+  printf("JEDEC ID:  %02X %02X %02X\r\n", answer[0], answer[1], answer[2]);
+
   /* USER CODE END 2 */
 
   /* Infinite loop */

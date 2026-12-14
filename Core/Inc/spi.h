@@ -29,13 +29,14 @@ extern "C" {
 #include "main.h"
 
 /* USER CODE BEGIN Includes */
-
+#include <stdbool.h>
 /* USER CODE END Includes */
 
 extern SPI_HandleTypeDef hspi2;
 
 /* USER CODE BEGIN Private defines */
-
+void spi_cs(bool active);
+uint8_t spi_xfer(uint8_t out);
 /* USER CODE END Private defines */
 
 void MX_SPI2_Init(void);

@@ -2,7 +2,7 @@
 
 English | [Русский](README.ru.md)
 
-Firmware that turns a Vyriy F405 V5 flight controller into a USB programmer for
+Firmware that turns a Vyriy F405 V5.1 flight controller into a USB programmer for
 [flashrom](https://www.flashrom.org/) using the
 [serprog protocol](https://www.flashrom.org/supported_hw/supported_prog/serprog/serprog-protocol.html).
 Written from scratch on STM32CubeMX + HAL, built with CMake.
@@ -19,33 +19,64 @@ Work in progress.
 | 1 | Clocks, LED, UART debug output | ✔ |
 | 2 | USB CDC with RX/TX ring buffers and flow control (NAK) | ✔ |
 | 3 | serprog query commands (`NOP`, `Q_IFACE`, `Q_CMDMAP`, `Q_PGMNAME`, …) | ✔ |
-| 4 | `O_SPIOP`, `S_SPI_FREQ`, `S_PIN_STATE` — reading SPI flash chips | planned |
+| 4 | `O_SPIOP`, `S_SPI_FREQ`, `S_PIN_STATE` — reading SPI flash chips | in progress |
 | 5 | EDI access to ENE KB9012 (read-only) | planned |
 | 6 | I2C/SMBus access on I2C1 (PB8/PB9), e.g. reading a smart battery | planned |
 
-flashrom detects the programmer; SPI operations are not implemented yet.
+flashrom detects the programmer. SPI2 works: at boot the firmware reads the flash JEDEC ID
+and prints it to the debug UART. `O_SPIOP` is not implemented yet.
 
 ## Hardware
 
 | | |
 |---|---|
-| Board | Vyriy F405 V5 (flight controller) |
+| Board | Vyriy F405 V5.1 (flight controller, marked `F405V5.1` on the PCB) |
 | MCU | STM32F405RGT6, 168 MHz from an 8 MHz crystal |
 | USB | USB-C on the board, CDC ACM (`0483:5740`) |
 
 ### Pinout
 
-| Signal | MCU pin | Board pad |
-|---|---|---|
-| SPI2 SCK | PB10 | M7 |
-| SPI2 MOSI | PB15 | M5 |
-| SPI2 MISO | PB14 | CAM |
-| Flash CS | PA15 | M8 |
-| Debug UART TX (115200 8N1) | PA9 | T1 |
-| GND | — | any G |
-| LED | PC13 | on board |
+| Signal | MCU pin | Board pad | Note |
+|---|---|---|---|
+| SPI2 SCK | PB10 | M7 | 200 Ω series resistor on the board |
+| SPI2 MOSI | PB15 | S1 | |
+| SPI2 MISO | PB14 | wire straight to PB14 | **not** the CAM pad, see below |
+| Flash CS | PA15 | M8 | 200 Ω series resistor on the board |
+| I2C1 SCL | PB8 | SCL | pull-ups on the board |
+| I2C1 SDA | PB9 | SDA | pull-ups on the board |
+| Debug UART TX (115200 8N1) | PA9 | T1 | |
+| GND | — | any G | |
+| 3.3 V for the flash chip | — | 3V3 | |
+| LED | PC13 | on board | |
+
+SPI2 runs at 2.625 MHz (APB1 42 MHz / 16), mode 0. MISO has the internal pull-up enabled,
+so a chip that does not answer reads as `FF`, not as random data.
 
 The on-board gyro, OSD and SD card chip selects (PA4, PB12, PC14) are held high so that they stay off the bus.
+
+**CAM pad.** In Betaflight the CAM pad is `CAMERA_CONTROL` on PB14, but it is not a plain
+connection: the camera-control network on the board (tens of kΩ in series, a low resistance to
+GND behind it) keeps MISO stuck at `00`. Solder the MISO wire to the round test point to the right of
+the MCU, next to the USB connector: it is connected straight to PB14 (~0 Ω). If you would rather
+solder to the PB14 pin itself, use a thin wire and fix it with a drop of glue. Pin numbers of the LQFP64 package go **counter-clockwise** from the pin 1 dot,
+viewed from the top: PB14 is pin 35, the third pin from the bottom on the right side.
+
+The full Betaflight `resource` dump of this board is in [docs/vyriy_f405_v5_resources.txt](docs/vyriy_f405_v5_resources.txt).
+
+### Flash chip wiring (SOIC-8, W25Qxx and compatible)
+
+| Flash pin | Signal | Board |
+|---|---|---|
+| 1 | /CS | M8 |
+| 2 | DO | PB14 (MISO) |
+| 3 | /WP | 3V3 |
+| 4 | GND | G |
+| 5 | DI | S1 (MOSI) |
+| 6 | CLK | M7 |
+| 7 | /HOLD | 3V3 |
+| 8 | VCC | 3V3 |
+
+/WP and /HOLD must not float: a floating /HOLD pauses the chip and it reads as `FF FF FF`.
 
 Logic levels are 3.3 V. Do not connect the programmer's 5 V or 3.3 V supply pads to a board that is powered on its own.
 
@@ -90,7 +121,24 @@ Debug output (boot message and the lost-bytes counter) goes to UART1 at 115200 b
 picocom -b 115200 /dev/ttyUSB0
 ```
 
-USB loopback test (stage 2):
+JEDEC ID test (stage 4): with a flash chip wired up, the boot output is
+```
+boot
+JEDEC ID:  EF 40 17
+```
+`EF 40 17` is a Winbond W25Q64 (manufacturer `EF`, type `40`, size 2^0x17 = 8 MiB).
+`FF FF FF` means the chip does not answer (check /CS, DI, CLK, /HOLD);
+`00 00 00` means MISO is held low (wrong pad, or the CAM pad, see Pinout).
+
+Reference image for dump tests: [dumps/test_random.bin](dumps/test_random.bin) (8 MiB of random data,
+written to a W25Q64 with a T48 programmer). A dump read from that chip must have the same hash
+as the one in [dumps/sha256.txt](dumps/sha256.txt):
+```sh
+sha256sum dump.bin
+cat dumps/sha256.txt
+```
+
+USB loopback test (stage 2, needs the old echo firmware):
 ```sh
 stty -F /dev/ttyACM0 raw -echo
 head -c 100000 /dev/urandom > in.bin
