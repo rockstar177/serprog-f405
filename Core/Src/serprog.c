@@ -44,6 +44,7 @@ void serprog_poll(void)
         have_cmd = true;
     }
     if (cmd == S_CMD_O_SPIOP && rb_count(&rx_rb) < 6) return;
+    if (cmd == S_CMD_S_SPI_FREQ && rb_count(&rx_rb) < 4) return;
     if (rb_count(&rx_rb) < 1 && cmd == S_CMD_S_BUSTYPE)
         return;
     switch (cmd)
@@ -97,7 +98,7 @@ void serprog_poll(void)
         {
             uint8_t map[32]={0};
             rb_put(&tx_rb, S_ACK);
-            static const uint8_t cmds[] = { S_CMD_NOP, S_CMD_O_SPIOP, S_CMD_Q_SERBUF, S_CMD_Q_CMDMAP, S_CMD_Q_IFACE, S_CMD_SYNCNOP, S_CMD_Q_PGMNAME, S_CMD_S_BUSTYPE, S_CMD_Q_BUSTYPE };
+            static const uint8_t cmds[] = { S_CMD_NOP, S_CMD_O_SPIOP, S_CMD_Q_SERBUF, S_CMD_Q_CMDMAP, S_CMD_Q_IFACE, S_CMD_S_SPI_FREQ, S_CMD_SYNCNOP, S_CMD_Q_PGMNAME, S_CMD_S_BUSTYPE, S_CMD_Q_BUSTYPE };
             for (int j = 0; j < sizeof(cmds); ++j)
             {
                 uint8_t c = cmds[j];
@@ -121,6 +122,23 @@ void serprog_poll(void)
             left_s = slen_v;
             left_r = rlen_v;
             busy = true;
+        }
+        break;
+        case S_CMD_S_SPI_FREQ:
+        {
+            uint8_t freq[4] = {0};
+            for (int i = 0; i < 4; ++i)
+                rb_get(&rx_rb, &freq[i]);
+            uint32_t freq_v = freq[0] | (freq[1] << 8) | (freq[2] << 16) | ((uint32_t)freq[3] << 24);
+            if(freq_v == 0)
+                rb_put(&tx_rb, S_NAK);
+            else
+            {
+                uint32_t real = spi_set_freq(freq_v);
+                rb_put(&tx_rb, S_ACK);
+                for (int i = 0; i < 4; ++i)
+                    rb_put(&tx_rb, (real >> (8*i)) & 0xff);
+            }
         }
         break;
         default:
