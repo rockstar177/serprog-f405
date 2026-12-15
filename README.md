@@ -19,12 +19,14 @@ Work in progress.
 | 1 | Clocks, LED, UART debug output | ✔ |
 | 2 | USB CDC with RX/TX ring buffers and flow control (NAK) | ✔ |
 | 3 | serprog query commands (`NOP`, `Q_IFACE`, `Q_CMDMAP`, `Q_PGMNAME`, …) | ✔ |
-| 4 | `O_SPIOP`, `S_SPI_FREQ`, `S_PIN_STATE` — reading SPI flash chips | in progress |
+| 4 | `O_SPIOP` — reading SPI flash chips | ✔ |
+| 4.1 | `S_SPI_FREQ`, `S_PIN_STATE` | in progress |
 | 5 | EDI access to ENE KB9012 (read-only) | planned |
 | 6 | I2C/SMBus access on I2C1 (PB8/PB9), e.g. reading a smart battery | planned |
+| 7 | Smart battery service mode in the host tool (unseal, clear PF, seal), opt-in, for cell replacement | planned |
 
-flashrom detects the programmer. SPI2 works: at boot the firmware reads the flash JEDEC ID
-and prints it to the debug UART. `O_SPIOP` is not implemented yet.
+flashrom reads SPI flash chips: a full read of an 8 MiB W25Q64JV takes about 1.5 minutes
+and matches the reference image. `S_SPI_FREQ` and `S_PIN_STATE` are not implemented yet.
 
 ## Hardware
 
@@ -134,9 +136,11 @@ Reference image for dump tests: [dumps/test_random.bin](dumps/test_random.bin) (
 written to a W25Q64 with a T48 programmer). A dump read from that chip must have the same hash
 as the one in [dumps/sha256.txt](dumps/sha256.txt):
 ```sh
+flashrom -p serprog:dev=/dev/ttyACM0 -c "W25Q64JV-.Q" -r dump.bin
 sha256sum dump.bin
 cat dumps/sha256.txt
 ```
+W25Q64 revisions share the same JEDEC ID, so flashrom asks for the chip name with `-c`.
 
 USB loopback test (stage 2, needs the old echo firmware):
 ```sh

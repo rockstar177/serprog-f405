@@ -9,6 +9,32 @@ void serprog_poll(void)
 {
     static uint8_t cmd;        // saved command
     static bool    have_cmd;   // is exist ?
+    static bool busy;
+    static uint32_t left_s = 0;
+    static uint32_t left_r = 0;
+    if (busy)
+    {
+        uint8_t b;
+        while (left_s > 0 && rb_get(&rx_rb, &b))
+        {
+            spi_xfer(b);
+            left_s--;
+        }
+        if (left_s == 0)
+        {
+            while (left_r > 0 && rb_count(&tx_rb) < RB_SIZE)
+            {
+                rb_put(&tx_rb, spi_xfer(0xff));
+                left_r--;
+            }
+        }
+        if (left_s == 0 && left_r == 0)
+        {
+            spi_cs(false);
+            busy = false;
+        }
+        return;
+    }
     if(RB_SIZE - rb_count(&tx_rb) < 33)
         return;
     if(!have_cmd)
@@ -90,18 +116,11 @@ void serprog_poll(void)
                 rb_get(&rx_rb, &rlen[i]);
             uint32_t slen_v = slen[0] | (slen[1] << 8) | (slen[2] << 16);
             uint32_t rlen_v = rlen[0] | (rlen[1] << 8) | (rlen[2] << 16);
-            printf("slen=%lu rlen=%lu\r\n", (unsigned long) slen_v, (unsigned long)rlen_v);
             rb_put(&tx_rb, S_ACK);
             spi_cs(true);
-            for (uint32_t i = 0; i < slen_v; ++i)
-            {
-                uint8_t res = 0;
-                rb_get(&rx_rb,&res);
-                spi_xfer(res);
-            }
-            for (uint32_t i = 0; i < rlen_v; ++i)
-                rb_put(&tx_rb,spi_xfer(0xff));
-            spi_cs(false);
+            left_s = slen_v;
+            left_r = rlen_v;
+            busy = true;
         }
         break;
         default:
