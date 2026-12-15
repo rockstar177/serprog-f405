@@ -110,7 +110,7 @@ int main(void)
   MX_I2C1_Init();
   /* USER CODE BEGIN 2 */
   setvbuf(stdout, NULL ,_IONBF, 1);
-  printf("boot\r\n");
+  printf("boot v2\r\n");
   rb_init(&rx_rb);
   rb_init(&tx_rb);
   spi_cs(true);

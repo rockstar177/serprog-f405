@@ -1,6 +1,8 @@
 #include "serprog.h"
 #include "ringbuf.h"
-
+#include "spi_port.h"
+//#include "spi.h"
+#include <stdio.h>
 extern ringbuf_t rx_rb, tx_rb;
 
 void serprog_poll(void)
@@ -15,7 +17,7 @@ void serprog_poll(void)
             return;
         have_cmd = true;
     }
-
+    if (cmd == S_CMD_O_SPIOP && rb_count(&rx_rb) < 6) return;
     if (rb_count(&rx_rb) < 1 && cmd == S_CMD_S_BUSTYPE)
         return;
     switch (cmd)
@@ -69,7 +71,7 @@ void serprog_poll(void)
         {
             uint8_t map[32]={0};
             rb_put(&tx_rb, S_ACK);
-            static const uint8_t cmds[] = { S_CMD_NOP, S_CMD_Q_SERBUF, S_CMD_Q_CMDMAP, S_CMD_Q_IFACE, S_CMD_SYNCNOP, S_CMD_Q_PGMNAME, S_CMD_S_BUSTYPE, S_CMD_Q_BUSTYPE };
+            static const uint8_t cmds[] = { S_CMD_NOP, S_CMD_O_SPIOP, S_CMD_Q_SERBUF, S_CMD_Q_CMDMAP, S_CMD_Q_IFACE, S_CMD_SYNCNOP, S_CMD_Q_PGMNAME, S_CMD_S_BUSTYPE, S_CMD_Q_BUSTYPE };
             for (int j = 0; j < sizeof(cmds); ++j)
             {
                 uint8_t c = cmds[j];
@@ -77,6 +79,29 @@ void serprog_poll(void)
             }
             for (int i = 0; i < 32; ++i)
                 rb_put(&tx_rb, map[i]);
+        }
+        break;
+        case S_CMD_O_SPIOP:
+        {
+            uint8_t slen[3] = {0}, rlen[3] = {0};
+            for (int i = 0; i < 3; ++i)
+                rb_get(&rx_rb, &slen[i]);
+            for (int i = 0; i < 3; ++i)
+                rb_get(&rx_rb, &rlen[i]);
+            uint32_t slen_v = slen[0] | (slen[1] << 8) | (slen[2] << 16);
+            uint32_t rlen_v = rlen[0] | (rlen[1] << 8) | (rlen[2] << 16);
+            printf("slen=%lu rlen=%lu\r\n", (unsigned long) slen_v, (unsigned long)rlen_v);
+            rb_put(&tx_rb, S_ACK);
+            spi_cs(true);
+            for (uint32_t i = 0; i < slen_v; ++i)
+            {
+                uint8_t res = 0;
+                rb_get(&rx_rb,&res);
+                spi_xfer(res);
+            }
+            for (uint32_t i = 0; i < rlen_v; ++i)
+                rb_put(&tx_rb,spi_xfer(0xff));
+            spi_cs(false);
         }
         break;
         default:
