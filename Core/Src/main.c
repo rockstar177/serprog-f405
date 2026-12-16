@@ -119,6 +119,7 @@ int main(void)
       answer[i] = spi_xfer(0xff);
   spi_cs(false);
   printf("JEDEC ID:  %02X %02X %02X\r\n", answer[0], answer[1], answer[2]);
+  spi_pins(true);
   /* USER CODE END 2 */
 
   /* Infinite loop */

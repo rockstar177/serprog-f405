@@ -28,3 +28,23 @@ uint32_t spi_set_freq(uint32_t Hz)
     HAL_SPI_Init(&hspi2);
     return pclk>>8;
 }
+void spi_pins(bool on)
+{
+    if(!on)
+    {
+        HAL_GPIO_DeInit(GPIOB, GPIO_PIN_10 | GPIO_PIN_15);
+        HAL_GPIO_DeInit(SPI2_CS_GPIO_Port, SPI2_CS_Pin);
+    }
+    else
+    {
+        HAL_SPI_MspInit(&hspi2);
+        HAL_GPIO_WritePin(SPI2_CS_GPIO_Port, SPI2_CS_Pin ,GPIO_PIN_SET);
+        GPIO_InitTypeDef GPIO_InitStruct = {0};
+        /*Configure GPIO pins : PA15 SPI2_CS_Pin */
+        GPIO_InitStruct.Pin =   SPI2_CS_Pin;
+        GPIO_InitStruct.Mode =  GPIO_MODE_OUTPUT_PP;
+        GPIO_InitStruct.Pull =  GPIO_NOPULL;
+        GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+        HAL_GPIO_Init(SPI2_CS_GPIO_Port, &GPIO_InitStruct);
+    }
+}

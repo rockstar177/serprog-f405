@@ -1,8 +1,7 @@
 #include "serprog.h"
 #include "ringbuf.h"
 #include "spi_port.h"
-//#include "spi.h"
-#include <stdio.h>
+
 extern ringbuf_t rx_rb, tx_rb;
 
 void serprog_poll(void)
@@ -45,6 +44,7 @@ void serprog_poll(void)
     }
     if (cmd == S_CMD_O_SPIOP && rb_count(&rx_rb) < 6) return;
     if (cmd == S_CMD_S_SPI_FREQ && rb_count(&rx_rb) < 4) return;
+    if (cmd == S_CMD_S_PIN_STATE && rb_count(&rx_rb) < 1) return;
     if (rb_count(&rx_rb) < 1 && cmd == S_CMD_S_BUSTYPE)
         return;
     switch (cmd)
@@ -98,7 +98,7 @@ void serprog_poll(void)
         {
             uint8_t map[32]={0};
             rb_put(&tx_rb, S_ACK);
-            static const uint8_t cmds[] = { S_CMD_NOP, S_CMD_O_SPIOP, S_CMD_Q_SERBUF, S_CMD_Q_CMDMAP, S_CMD_Q_IFACE, S_CMD_S_SPI_FREQ, S_CMD_SYNCNOP, S_CMD_Q_PGMNAME, S_CMD_S_BUSTYPE, S_CMD_Q_BUSTYPE };
+            static const uint8_t cmds[] = { S_CMD_S_PIN_STATE, S_CMD_NOP, S_CMD_O_SPIOP, S_CMD_Q_SERBUF, S_CMD_Q_CMDMAP, S_CMD_Q_IFACE, S_CMD_S_SPI_FREQ, S_CMD_SYNCNOP, S_CMD_Q_PGMNAME, S_CMD_S_BUSTYPE, S_CMD_Q_BUSTYPE };
             for (int j = 0; j < sizeof(cmds); ++j)
             {
                 uint8_t c = cmds[j];
@@ -139,6 +139,24 @@ void serprog_poll(void)
                 for (int i = 0; i < 4; ++i)
                     rb_put(&tx_rb, (real >> (8*i)) & 0xff);
             }
+        }
+        break;
+        case S_CMD_S_PIN_STATE:
+        {
+            uint8_t buffer = 0;
+            rb_get(&rx_rb, &buffer);
+            if(buffer == 0)
+            {
+                spi_pins(false);
+                rb_put(&tx_rb, S_ACK);
+            }
+            else if(buffer == 1)
+            {
+                spi_pins(true);
+                rb_put(&tx_rb, S_ACK);
+            }
+            else
+                rb_put(&tx_rb, S_NAK);
         }
         break;
         default:

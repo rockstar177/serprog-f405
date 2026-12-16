@@ -21,7 +21,7 @@ Work in progress.
 | 3 | serprog query commands (`NOP`, `Q_IFACE`, `Q_CMDMAP`, `Q_PGMNAME`, …) | ✔ |
 | 4 | `O_SPIOP` — reading SPI flash chips | ✔ |
 | 4.1 | `S_SPI_FREQ` — SPI clock from 164 kHz to 21 MHz | ✔ |
-| 4.2 | `S_PIN_STATE` | in progress |
+| 4.2 | `S_PIN_STATE` — release SCK, MOSI and CS (inputs, high-Z) | ✔ |
 | 5 | EDI access to ENE KB9012 (read-only) | planned |
 | 6 | I2C/SMBus access on I2C1 (PB8/PB9), e.g. reading a smart battery | planned |
 | 7 | Smart battery service mode in the host tool (unseal, clear PF, seal), opt-in, for cell replacement | planned |
@@ -29,7 +29,6 @@ Work in progress.
 flashrom reads SPI flash chips, and the dump matches the reference image at every SPI clock
 up to 21 MHz. A full read of an 8 MiB W25Q64JV takes 1 min 26 s at 2.6 MHz and about 1 min 6 s
 at 10.5 or 21 MHz: above ~10 MHz the per-byte HAL call and USB are the limit, not the SPI clock.
-`S_PIN_STATE` is not implemented yet.
 
 ## Hardware
 
@@ -148,6 +147,10 @@ W25Q64 revisions share the same JEDEC ID, so flashrom asks for the chip name wit
 The SPI clock is set with `spispeed`, e.g. `-p serprog:dev=/dev/ttyACM0,spispeed=11M`.
 The firmware picks the fastest clock that does not exceed the request (42 MHz / 2…256),
 so ask slightly above the wanted step: `6M` gives 5.25 MHz, `11M` gives 10.5 MHz, `21M` gives 21 MHz.
+
+When flashrom exits it sends `S_PIN_STATE 0`: SCK, MOSI and CS become inputs, so the programmer
+does not drive the target's lines. On a bare test chip these lines then float; add a 10 kΩ pull-up
+from /CS to 3V3 if you want the chip to stay deselected.
 
 USB loopback test (stage 2, needs the old echo firmware):
 ```sh
