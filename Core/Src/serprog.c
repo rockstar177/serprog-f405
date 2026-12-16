@@ -1,6 +1,7 @@
 #include "serprog.h"
 #include "ringbuf.h"
 #include "spi_port.h"
+#include "edi.h"
 
 extern ringbuf_t rx_rb, tx_rb;
 static bool busy;
@@ -101,7 +102,7 @@ void serprog_poll(void)
         {
             uint8_t map[32]={0};
             rb_put(&tx_rb, S_ACK);
-            static const uint8_t cmds[] = { S_CMD_S_PIN_STATE, S_CMD_NOP, S_CMD_O_SPIOP, S_CMD_Q_SERBUF, S_CMD_Q_CMDMAP, S_CMD_Q_IFACE, S_CMD_S_SPI_FREQ, S_CMD_SYNCNOP, S_CMD_Q_PGMNAME, S_CMD_S_BUSTYPE, S_CMD_Q_BUSTYPE };
+            static const uint8_t cmds[] = { S_CMD_X_EDI_ID, S_CMD_S_PIN_STATE, S_CMD_NOP, S_CMD_O_SPIOP, S_CMD_Q_SERBUF, S_CMD_Q_CMDMAP, S_CMD_Q_IFACE, S_CMD_S_SPI_FREQ, S_CMD_SYNCNOP, S_CMD_Q_PGMNAME, S_CMD_S_BUSTYPE, S_CMD_Q_BUSTYPE };
             for (int j = 0; j < sizeof(cmds); ++j)
             {
                 uint8_t c = cmds[j];
@@ -160,6 +161,35 @@ void serprog_poll(void)
             }
             else
                 rb_put(&tx_rb, S_NAK);
+        }
+        break;
+        case S_CMD_X_EDI_ID:
+        {
+            uint8_t hw = 0, id = 0;
+            int r = -1;
+            spi_pins(true);
+            for (int i = 0; i < 10; ++i)
+            {
+                r = edi_read(0xff00);
+                if (r != -1)
+                    break;
+            }
+            if (r != -1)
+            {
+                hw = r;
+                r = -1;
+                for (int i = 0; i < 10; ++i)
+                {
+                    r = edi_read(0xff24);
+                    if (r != -1)
+                        break;
+                }
+                if (r != -1)
+                    id = r;
+            }
+            rb_put(&tx_rb, S_ACK);
+            rb_put(&tx_rb, hw);
+            rb_put(&tx_rb, id);
         }
         break;
         default:
