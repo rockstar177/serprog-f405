@@ -22,13 +22,17 @@ Work in progress.
 | 4 | `O_SPIOP` — reading SPI flash chips | ✔ |
 | 4.1 | `S_SPI_FREQ` — SPI clock from 164 kHz to 21 MHz | ✔ |
 | 4.2 | `S_PIN_STATE` — release SCK, MOSI and CS (inputs, high-Z) | ✔ |
-| 5 | EDI access to ENE KB9012 (read-only) | planned |
+| 5 | EDI access to ENE KB9012 (read-only), via flashrom's `KB9012 (EDI)` driver | ✔ |
 | 6 | I2C/SMBus access on I2C1 (PB8/PB9), e.g. reading a smart battery | planned |
 | 7 | Smart battery service mode in the host tool (unseal, clear PF, seal), opt-in, for cell replacement | planned |
 
 flashrom reads SPI flash chips, and the dump matches the reference image at every SPI clock
 up to 21 MHz. A full read of an 8 MiB W25Q64JV takes 1 min 26 s at 2.6 MHz and about 1 min 6 s
 at 10.5 or 21 MHz: above ~10 MHz the per-byte HAL call and USB are the limit, not the SPI clock.
+
+The 128 KB firmware of an ENE KB9012 embedded controller was read over EDI on a Lenovo G580
+board (Compal LA-7981P) in 3 min 19 s at 164 kHz; two reads gave identical images.
+The LED on PC13 blinks slowly when idle and fast while a transfer is running.
 
 ## Hardware
 
@@ -161,6 +165,57 @@ cat in.bin > /dev/ttyACM0; sleep 1; kill %1
 cmp in.bin out.bin && ls -l out.bin
 ```
 `cmp` prints nothing, `out.bin` is 100000 bytes, the UART shows `lost 0`.
+
+## Reading an ENE KB9012 over EDI
+
+EDI is the KB9012's debug interface. It uses four keyboard-matrix pins of the EC, so on a laptop
+it can be reached on the keyboard connector without desoldering anything.
+
+| EC pin | Matrix line | EDI signal | Programmer |
+|---|---|---|---|
+| 59 | KSI4 | CS | M8 (PA15) |
+| 60 | KSI5 | CLK | M7 (PB10) |
+| 61 | KSI6 | MOSI | S1 (PB15) |
+| 62 | KSI7 | MISO | PB14 |
+| 42 | KSO3 | test mode, tie to GND | — |
+| GND | | | G |
+
+On the Lenovo G580 (Compal LA-7981P) these lines are on JKB1 (keyboard connector, 30 pins) and on
+the unpopulated footprint JKB2 next to it (24 pins), which is easier to solder to:
+
+| Signal | JKB1 pin | JKB2 pad |
+|---|---|---|
+| KSI7 (MISO) | 2 | 23 |
+| KSI6 (MOSI) | 3 | 22 |
+| KSI4 (CS) | 5 | 20 |
+| KSI5 (CLK) | 6 | 19 |
+| KSO3 (pin 42) | 18 | 7 |
+| GND | 27–30, tabs | tabs 25, 26 |
+
+JKB2 pad 24 is marked on the silkscreen. Check every wire against the EC pins with a continuity tester.
+
+The stock KB9012 firmware disables EDI at boot, so pin 42 must be grounded **before** the EC gets power:
+then the 8051 core does not start and EDI stays available. The EC is powered by the laptop's own
+adapter (battery removed, laptop off); do not feed 3.3 V from the programmer.
+
+When flashrom finishes, it disables EDI and releases the programmer's lines. For every new session:
+
+1. Unplug the adapter for 3–5 minutes (20 s is not enough), then plug it in fully.
+2. Turn the lines on and probe until the EC answers `5f 50 c3`
+   (`5f` = busy, `50` = ready, `c3` = hardware version register at 0xFF00):
+   ```sh
+   ./tools/sp.sh '\x14\x10\x98\x02\x00' 5    # 170 kHz
+   ./tools/sp.sh '\x15\x01' 1                 # S_PIN_STATE 1
+   ./tools/sp.sh '\x13\x04\x00\x00\x08\x00\x00\x30\x00\xff\x00' 9
+   ```
+   The first answer after power-up may be `00`; repeat the probe. Only `ff` means the EC is not
+   in EDI mode (power or pin 42), only `00` usually means the EC has no power.
+3. Read:
+   ```sh
+   flashrom -p serprog:dev=/dev/ttyACM0,spispeed=170k -c "KB9012 (EDI)" -r ec.bin
+   ```
+
+Use read only (`-r`). Do not erase or write the EC with this setup.
 
 ## License
 

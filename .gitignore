@@ -7,3 +7,4 @@ tests/ringbuf_test/build
 Drivers/
 Middlewares/
 .qtcreator/
+*.bin
