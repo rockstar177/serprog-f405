@@ -3,12 +3,15 @@
 #include "spi_port.h"
 
 extern ringbuf_t rx_rb, tx_rb;
-
+static bool busy;
+bool serprog_active(void)
+{
+    return busy;
+}
 void serprog_poll(void)
 {
     static uint8_t cmd;        // saved command
     static bool    have_cmd;   // is exist ?
-    static bool busy;
     static uint32_t left_s = 0;
     static uint32_t left_r = 0;
     if (busy)

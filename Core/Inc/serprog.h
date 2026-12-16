@@ -1,5 +1,5 @@
 #pragma once
-#include <stdint.h>
+#include <stdbool.h>
 #define S_ACK			0x06
 #define S_NAK			0x15
 
@@ -22,3 +22,4 @@
 #define BUS_SPI             0x08
 
 void serprog_poll(void);
+bool serprog_active(void);

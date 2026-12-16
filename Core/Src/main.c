@@ -82,8 +82,9 @@ int main(void)
 {
 
   /* USER CODE BEGIN 1 */
-    static uint32_t t_last;
-  uint8_t answer[3] = {0};
+  static uint32_t t_last = 0;
+  static uint32_t t_lost = 0;
+  static uint32_t t_moment = 0;
   /* USER CODE END 1 */
 
   /* MCU Configuration--------------------------------------------------------*/
@@ -113,13 +114,9 @@ int main(void)
   printf("boot v2\r\n");
   rb_init(&rx_rb);
   rb_init(&tx_rb);
-  spi_cs(true);
-  spi_xfer(0x9F);
-  for (int i = 0; i < 3; ++i)
-      answer[i] = spi_xfer(0xff);
-  spi_cs(false);
-  printf("JEDEC ID:  %02X %02X %02X\r\n", answer[0], answer[1], answer[2]);
-  spi_pins(true);
+  spi_pins(false);
+
+
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -131,11 +128,23 @@ int main(void)
     /* USER CODE BEGIN 3 */
     static uint8_t tx[63];
     static uint32_t tx_len;
-    if(HAL_GetTick()- t_last >= 500)
+    /* 1. активность: запоминаем, когда последний раз шёл обмен */
+    if (serprog_active())
+        t_moment = HAL_GetTick();
+    /* 2. период мигания: быстро, если обмен был недавно */
+    uint32_t period = (HAL_GetTick() - t_moment < 100) ? 50 : 500;
+
+    /* 3. мигание: переключаем, когда прошёл период */
+    if (HAL_GetTick() - t_last >= period)
     {
-        t_last = HAL_GetTick();
         HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_13);
+        t_last = HAL_GetTick();
+    }
+    /* 4. отладка: lost раз в 500 мс, независимо от светодиода */
+    if (HAL_GetTick() - t_lost >= 500)
+    {
         printf("lost %" PRIu32 "\r\n", rx_lost);
+        t_lost = HAL_GetTick();
     }
     if(tx_len > 0)
     {
