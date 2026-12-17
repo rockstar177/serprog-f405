@@ -122,15 +122,62 @@ int smbus_read_word (uint8_t addr, uint8_t cmd, uint8_t * out)
     }
     return st;
 }
-int smbus_read_block(uint8_t addr, uint8_t cmd, uint8_t *out)
+int smbus_read_block(uint8_t addr8, uint8_t cmd, uint8_t *out)
 {
-    HAL_StatusTypeDef st = HAL_I2C_Mem_Read(&hi2c1, addr, cmd, I2C_MEMADD_SIZE_8BIT, out, 33, 100);
-    if (st != HAL_OK)
-    {
-        HAL_I2C_DeInit(&hi2c1);
-        HAL_I2C_Init(&hi2c1);
+    I2C_TypeDef *I2Cx = hi2c1.Instance;
+    uint32_t t;
+    int n;
+
+    /* шина должна быть свободна */
+    t = 100000; while (I2Cx->SR2 & I2C_SR2_BUSY) if (!--t) return -1;
+
+    I2Cx->CR1 &= ~I2C_CR1_POS;
+    I2Cx->CR1 |=  I2C_CR1_ACK;
+
+    /* START + адрес на запись */
+    I2Cx->CR1 |= I2C_CR1_START;
+    t = 100000; while (!(I2Cx->SR1 & I2C_SR1_SB)) if (!--t) return -2;
+    I2Cx->DR = addr8 & ~1u;
+    t = 100000;
+    while (!(I2Cx->SR1 & I2C_SR1_ADDR)) {
+        if (I2Cx->SR1 & I2C_SR1_AF) { I2Cx->SR1 &= ~I2C_SR1_AF; I2Cx->CR1 |= I2C_CR1_STOP; return -3; }
+        if (!--t) { I2Cx->CR1 |= I2C_CR1_STOP; return -4; }
     }
-    return st;
+    (void)I2Cx->SR1; (void)I2Cx->SR2;                 /* очистить ADDR */
+
+    /* код регистра */
+    t = 100000; while (!(I2Cx->SR1 & I2C_SR1_TXE)) if (!--t) { I2Cx->CR1 |= I2C_CR1_STOP; return -5; }
+    I2Cx->DR = cmd;
+    t = 100000; while (!(I2Cx->SR1 & I2C_SR1_BTF)) if (!--t) { I2Cx->CR1 |= I2C_CR1_STOP; return -6; }
+
+    /* ReSTART + адрес на чтение */
+    I2Cx->CR1 |= I2C_CR1_START;
+    t = 100000; while (!(I2Cx->SR1 & I2C_SR1_SB)) if (!--t) { I2Cx->CR1 |= I2C_CR1_STOP; return -7; }
+    I2Cx->DR = addr8 | 1u;
+    t = 100000;
+    while (!(I2Cx->SR1 & I2C_SR1_ADDR)) {
+        if (I2Cx->SR1 & I2C_SR1_AF) { I2Cx->SR1 &= ~I2C_SR1_AF; I2Cx->CR1 |= I2C_CR1_STOP; return -8; }
+        if (!--t) { I2Cx->CR1 |= I2C_CR1_STOP; return -9; }
+    }
+    (void)I2Cx->SR1; (void)I2Cx->SR2;                 /* очистить ADDR, ACK остаётся 1 -> счётчик ACK-нется */
+
+    /* байт 0 = счётчик N (всегда ACK) */
+    t = 100000; while (!(I2Cx->SR1 & I2C_SR1_RXNE)) if (!--t) { I2Cx->CR1 |= I2C_CR1_STOP; return -10; }
+    n = I2Cx->DR;
+    if (n > 32) n = 32;
+
+    if (n == 0) { I2Cx->CR1 &= ~I2C_CR1_ACK; I2Cx->CR1 |= I2C_CR1_STOP; }
+
+    /* ровно N байт данных; на последнем заранее снимаем ACK и ставим STOP */
+    for (int i = 0; i < n; i++) {
+        if (i == n - 1) { I2Cx->CR1 &= ~I2C_CR1_ACK; I2Cx->CR1 |= I2C_CR1_STOP; }
+        t = 100000; while (!(I2Cx->SR1 & I2C_SR1_RXNE)) if (!--t) { I2Cx->CR1 |= I2C_CR1_STOP; return -11; }
+        out[i] = I2Cx->DR;
+    }
+
+    t = 100000; while (I2Cx->CR1 & I2C_CR1_STOP) if (!--t) break;   /* дождаться снятия STOP */
+    I2Cx->CR1 |= I2C_CR1_ACK;                                       /* вернуть дефолт для будущих обменов */
+    return n;
 }
 /* USER CODE END 1 */
 

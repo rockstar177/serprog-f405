@@ -39,7 +39,7 @@ void serprog_poll(void)
         }
         return;
     }
-    if(RB_SIZE - rb_count(&tx_rb) < 35)
+    if(RB_SIZE - rb_count(&tx_rb) < 40)
         return;
     if(!have_cmd)
     {
@@ -222,17 +222,19 @@ void serprog_poll(void)
         break;
         case S_CMD_X_SMB_BLK:
         {
-            uint8_t addr, cmd, buf[33];
+            uint8_t addr, cmd, buf[32];
             rb_get(&rx_rb, &addr);
             rb_get(&rx_rb, &cmd);
-            smbus_read_block(addr, cmd, buf);
-            uint8_t n = buf[0]; if (n > 32) n = 32;
-            rb_put(&tx_rb, S_ACK);
-            rb_put(&tx_rb, n);
-            for (uint8_t i = 0; i < n; i++)
-                rb_put(&tx_rb, buf[1 + i]);
+            int n = smbus_read_block(addr, cmd, buf);
+            if (n < 0) {
+                HAL_I2C_DeInit(&hi2c1); HAL_I2C_Init(&hi2c1);   /* лечим залипший BUSY */
+                rb_put(&tx_rb, S_ACK); rb_put(&tx_rb, 0xFF); rb_put(&tx_rb, 0);
+            } else {
+                rb_put(&tx_rb, S_ACK); rb_put(&tx_rb, 0x00); rb_put(&tx_rb, (uint8_t)n);
+                for (int i = 0; i < n; i++) rb_put(&tx_rb, buf[i]);
+            }
+            break;
         }
-        break;
         default:
             rb_put(&tx_rb, S_NAK);
         break;
