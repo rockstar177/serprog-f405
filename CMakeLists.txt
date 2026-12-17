@@ -32,7 +32,7 @@ message("Build type: " ${CMAKE_BUILD_TYPE})
 enable_language(C ASM)
 
 # Create an executable object type
-add_executable(${CMAKE_PROJECT_NAME} Core/Src/serprog.c Core/Inc/serprog.h Core/Inc/spi.h Core/Inc/spi_port.h Core/Src/spi_port.c Core/Inc/main.h Core/Src/gpio.c Core/Inc/edi.h Core/Src/edi.c)
+add_executable(${CMAKE_PROJECT_NAME} Core/Src/serprog.c Core/Inc/serprog.h Core/Inc/spi.h Core/Inc/spi_port.h Core/Src/spi_port.c Core/Inc/main.h Core/Src/gpio.c Core/Inc/edi.h Core/Src/edi.c Core/Inc/i2c.h)
 
 # Add STM32CubeMX generated sources
 add_subdirectory(cmake/stm32cubemx)

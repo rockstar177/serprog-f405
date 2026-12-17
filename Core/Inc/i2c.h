@@ -41,7 +41,8 @@ extern I2C_HandleTypeDef hi2c1;
 void MX_I2C1_Init(void);
 
 /* USER CODE BEGIN Prototypes */
-
+int smbus_read_word (uint8_t addr, uint8_t cmd, uint8_t * out);
+int smbus_read_block(uint8_t addr, uint8_t cmd, uint8_t * out);
 /* USER CODE END Prototypes */
 
 #ifdef __cplusplus

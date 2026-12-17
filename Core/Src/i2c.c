@@ -112,6 +112,25 @@ void HAL_I2C_MspDeInit(I2C_HandleTypeDef* i2cHandle)
 }
 
 /* USER CODE BEGIN 1 */
-
+int smbus_read_word (uint8_t addr, uint8_t cmd, uint8_t * out)
+{
+    HAL_StatusTypeDef st = HAL_I2C_Mem_Read(&hi2c1, addr, cmd, I2C_MEMADD_SIZE_8BIT, out, 2, 100);
+    if (st != HAL_OK)
+    {
+        HAL_I2C_DeInit(&hi2c1);
+        HAL_I2C_Init(&hi2c1);
+    }
+    return st;
+}
+int smbus_read_block(uint8_t addr, uint8_t cmd, uint8_t *out)
+{
+    HAL_StatusTypeDef st = HAL_I2C_Mem_Read(&hi2c1, addr, cmd, I2C_MEMADD_SIZE_8BIT, out, 33, 100);
+    if (st != HAL_OK)
+    {
+        HAL_I2C_DeInit(&hi2c1);
+        HAL_I2C_Init(&hi2c1);
+    }
+    return st;
+}
 /* USER CODE END 1 */
 

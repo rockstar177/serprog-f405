@@ -2,6 +2,7 @@
 #include "ringbuf.h"
 #include "spi_port.h"
 #include "edi.h"
+#include "i2c.h"
 
 extern ringbuf_t rx_rb, tx_rb;
 static bool busy;
@@ -38,7 +39,7 @@ void serprog_poll(void)
         }
         return;
     }
-    if(RB_SIZE - rb_count(&tx_rb) < 33)
+    if(RB_SIZE - rb_count(&tx_rb) < 35)
         return;
     if(!have_cmd)
     {
@@ -49,6 +50,7 @@ void serprog_poll(void)
     if (cmd == S_CMD_O_SPIOP && rb_count(&rx_rb) < 6) return;
     if (cmd == S_CMD_S_SPI_FREQ && rb_count(&rx_rb) < 4) return;
     if (cmd == S_CMD_S_PIN_STATE && rb_count(&rx_rb) < 1) return;
+    if ((cmd == S_CMD_X_SMB_RD || cmd == S_CMD_X_SMB_BLK) && rb_count(&rx_rb) < 2) return;
     if (rb_count(&rx_rb) < 1 && cmd == S_CMD_S_BUSTYPE)
         return;
     switch (cmd)
@@ -102,7 +104,8 @@ void serprog_poll(void)
         {
             uint8_t map[32]={0};
             rb_put(&tx_rb, S_ACK);
-            static const uint8_t cmds[] = { S_CMD_X_EDI_ID, S_CMD_S_PIN_STATE, S_CMD_NOP, S_CMD_O_SPIOP, S_CMD_Q_SERBUF, S_CMD_Q_CMDMAP, S_CMD_Q_IFACE, S_CMD_S_SPI_FREQ, S_CMD_SYNCNOP, S_CMD_Q_PGMNAME, S_CMD_S_BUSTYPE, S_CMD_Q_BUSTYPE };
+            static const uint8_t cmds[] = { S_CMD_X_SMB_BLK, S_CMD_X_EDI_ID,S_CMD_X_SMB_RD, S_CMD_S_PIN_STATE, S_CMD_NOP, S_CMD_O_SPIOP,
+            S_CMD_Q_SERBUF, S_CMD_Q_CMDMAP, S_CMD_Q_IFACE, S_CMD_S_SPI_FREQ, S_CMD_SYNCNOP, S_CMD_Q_PGMNAME, S_CMD_S_BUSTYPE, S_CMD_Q_BUSTYPE };
             for (int j = 0; j < sizeof(cmds); ++j)
             {
                 uint8_t c = cmds[j];
@@ -190,6 +193,44 @@ void serprog_poll(void)
             rb_put(&tx_rb, S_ACK);
             rb_put(&tx_rb, hw);
             rb_put(&tx_rb, id);
+        }
+        break;
+        case S_CMD_X_SMB_RD:
+        {
+            uint8_t addr, cmd, buf[2] = {0};
+            rb_get(&rx_rb, &addr);
+            rb_get(&rx_rb, &cmd);
+            int st = smbus_read_word(addr, cmd, buf);  // 0=OK,1=ERR,2=BUSY,3=TIMEOUT
+            rb_put(&tx_rb, S_ACK);
+            rb_put(&tx_rb, (uint8_t)st);
+            rb_put(&tx_rb, buf[0]);
+            rb_put(&tx_rb, buf[1]);
+        }
+        /*
+            uint8_t addr, cmd, buf[2];
+            rb_get(&rx_rb, &addr);
+            rb_get(&rx_rb, &cmd);
+            if (smbus_read_word(addr, cmd, buf) == HAL_OK)
+            {
+                rb_put(&tx_rb, S_ACK);
+                rb_put(&tx_rb, buf[0]);
+                rb_put(&tx_rb, buf[1]);
+            }
+            else
+                rb_put(&tx_rb, S_NAK);
+        }*/
+        break;
+        case S_CMD_X_SMB_BLK:
+        {
+            uint8_t addr, cmd, buf[33];
+            rb_get(&rx_rb, &addr);
+            rb_get(&rx_rb, &cmd);
+            smbus_read_block(addr, cmd, buf);
+            uint8_t n = buf[0]; if (n > 32) n = 32;
+            rb_put(&tx_rb, S_ACK);
+            rb_put(&tx_rb, n);
+            for (uint8_t i = 0; i < n; i++)
+                rb_put(&tx_rb, buf[1 + i]);
         }
         break;
         default:

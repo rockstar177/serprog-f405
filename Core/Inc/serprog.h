@@ -21,6 +21,8 @@
 #define BUS_FWH             0x04
 #define BUS_SPI             0x08
 #define S_CMD_X_EDI_ID      0x80
+#define S_CMD_X_SMB_RD      0x81
+#define S_CMD_X_SMB_BLK     0x82
 
 void serprog_poll(void);
 bool serprog_active(void);

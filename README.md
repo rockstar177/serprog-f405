@@ -23,7 +23,7 @@ Work in progress.
 | 4.1 | `S_SPI_FREQ` — SPI clock from 164 kHz to 21 MHz | ✔ |
 | 4.2 | `S_PIN_STATE` — release SCK, MOSI and CS (inputs, high-Z) | ✔ |
 | 5 | EDI access to ENE KB9012 (read-only), via flashrom's `KB9012 (EDI)` driver | ✔ |
-| 6 | I2C/SMBus access on I2C1 (PB8/PB9), e.g. reading a smart battery | planned |
+| 6 | I2C/SMBus on I2C1 (PB8/PB9) — SMBus read-word (battery telemetry); block read WIP | ✔ |
 | 7 | Smart battery service mode in the host tool (unseal, clear PF, seal), opt-in, for cell replacement | planned |
 
 flashrom reads SPI flash chips, and the dump matches the reference image at every SPI clock
@@ -216,6 +216,35 @@ When flashrom finishes, it disables EDI and releases the programmer's lines. For
    ```
 
 Use read only (`-r`). Do not erase or write the EC with this setup.
+
+## SMBus / I2C — reading a smart battery
+
+`S_CMD_X_SMB_RD` (0x81) performs an SMBus read-word over I2C1 (PB8 = SCL,
+PB9 = SDA, 100 kHz), to read a Smart Battery (SBS) directly, bypassing the host.
+
+- Request: `0x81 <addr> <cmd>` — `addr` is the **8-bit** I2C address
+  (battery = `0x16`, i.e. 7-bit `0x0B` shifted left); `cmd` is the SBS register.
+- Reply: `ACK <status> <lo> <hi>` — `status` is the HAL result
+  (0 = OK, 1 = error/NACK, 2 = busy, 3 = timeout). On OK the word is
+  `lo | (hi << 8)`, little-endian.
+
+Standard registers read this way: Voltage `0x09` (mV), Temperature `0x08`
+(0.1 K), Current `0x0A` (mA, signed), RelativeSOC `0x0D` (%),
+FullChargeCapacity `0x10`, CycleCount `0x17`, DesignCapacity `0x18`.
+
+**STM32F4 I2C note.** The F4 I2C-v1 peripheral leaves its BUSY flag stuck
+after a NACK (e.g. an unsupported register), and every later transfer then
+returns HAL_BUSY. The firmware recovers by re-initialising I2C1
+(`HAL_I2C_DeInit` / `HAL_I2C_Init`) after any non-OK status, so an
+unsupported register returns a clean NACK instead of wedging the bus.
+
+Block read (`S_CMD_X_SMB_BLK`, 0x82) is **work in progress**: reading a fixed
+33 bytes with `HAL_I2C_Mem_Read` over-reads short blocks and hangs the F4
+peripheral; a proper block read (count byte, then exactly N bytes) is needed.
+
+On a Lenovo G580 battery (connector JBATT1): pins 1–2 = B+, pins 8–9 = GND;
+SMBus clock (`EC_SMCA`) and data (`EC_SMDA`) are two of the middle contacts.
+Wire SCL → clock, SDA → data, G → B−.
 
 ## License
 
