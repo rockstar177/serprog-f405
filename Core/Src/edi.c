@@ -6,7 +6,7 @@ int edi_read(uint32_t addr)
 {
     uint32_t output = 0;
     spi_cs(true);
-        spi_xfer(0x30);
+    spi_xfer(0x30);
     for (int i = 0; i < 3; ++i)
         spi_xfer((addr >> (16-8*i)) & 0xff);
     for (int i = 0; i < 8; ++i)
@@ -28,5 +28,5 @@ int edi_read(uint32_t addr)
         }
     }
     spi_cs(false);
-    return -1;
+    return -3;
 }

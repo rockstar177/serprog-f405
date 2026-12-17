@@ -171,20 +171,20 @@ void serprog_poll(void)
             for (int i = 0; i < 10; ++i)
             {
                 r = edi_read(0xff00);
-                if (r != -1)
+                if (r >= 0)
                     break;
             }
-            if (r != -1)
+            if (r >= 0)
             {
                 hw = r;
                 r = -1;
                 for (int i = 0; i < 10; ++i)
                 {
                     r = edi_read(0xff24);
-                    if (r != -1)
+                    if (r >= 0)
                         break;
                 }
-                if (r != -1)
+                if (r >= 0)
                     id = r;
             }
             rb_put(&tx_rb, S_ACK);
