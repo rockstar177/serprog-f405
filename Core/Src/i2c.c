@@ -179,5 +179,81 @@ int smbus_read_block(uint8_t addr8, uint8_t cmd, uint8_t *out)
     I2Cx->CR1 |= I2C_CR1_ACK;                                       /* вернуть дефолт для будущих обменов */
     return n;
 }
+/* SMBus Write Word на STM32F4 (I2C-v1), прямой доступ к регистрам.
+   addr8 — 8-битный адрес (батарея 0x16), cmd — код регистра,
+   val — 16-битное слово (младший байт уходит первым).
+   Возврат: 0 OK, <0 ошибка (вызывающий делает DeInit/Init). */
+int smbus_write_word(uint8_t addr8, uint8_t cmd, uint16_t val)
+{
+    I2C_TypeDef *I2Cx = hi2c1.Instance;
+    uint32_t t;
+
+    t = 100000; while (I2Cx->SR2 & I2C_SR2_BUSY) if (!--t) return -1;
+    I2Cx->CR1 &= ~I2C_CR1_POS;
+
+    /* START + адрес на запись */
+    I2Cx->CR1 |= I2C_CR1_START;
+    t = 100000; while (!(I2Cx->SR1 & I2C_SR1_SB)) if (!--t) return -2;
+    I2Cx->DR = addr8 & ~1u;
+    t = 100000;
+    while (!(I2Cx->SR1 & I2C_SR1_ADDR)) {
+        if (I2Cx->SR1 & I2C_SR1_AF) { I2Cx->SR1 &= ~I2C_SR1_AF; I2Cx->CR1 |= I2C_CR1_STOP; return -3; }
+        if (!--t) { I2Cx->CR1 |= I2C_CR1_STOP; return -4; }
+    }
+    (void)I2Cx->SR1; (void)I2Cx->SR2;                 /* очистить ADDR */
+
+    /* три байта: cmd, lo, hi — каждый по TXE, с проверкой NACK */
+    uint8_t bytes[3] = { cmd, (uint8_t)(val & 0xff), (uint8_t)(val >> 8) };
+    for (int i = 0; i < 3; i++) {
+        t = 100000;
+        while (!(I2Cx->SR1 & I2C_SR1_TXE)) {
+            if (I2Cx->SR1 & I2C_SR1_AF) { I2Cx->SR1 &= ~I2C_SR1_AF; I2Cx->CR1 |= I2C_CR1_STOP; return -(5 + i); }
+            if (!--t) { I2Cx->CR1 |= I2C_CR1_STOP; return -8; }
+        }
+        I2Cx->DR = bytes[i];
+    }
+    /* дождаться ухода последнего байта */
+    t = 100000;
+    while (!(I2Cx->SR1 & I2C_SR1_BTF)) {
+        if (I2Cx->SR1 & I2C_SR1_AF) { I2Cx->SR1 &= ~I2C_SR1_AF; I2Cx->CR1 |= I2C_CR1_STOP; return -9; }
+        if (!--t) { I2Cx->CR1 |= I2C_CR1_STOP; return -10; }
+    }
+    I2Cx->CR1 |= I2C_CR1_STOP;
+    t = 100000; while (I2Cx->CR1 & I2C_CR1_STOP) if (!--t) break;
+    return 0;
+}
+int smbus_write_byte(uint8_t addr8, uint8_t cmd, uint8_t data)
+{
+    I2C_TypeDef *I2Cx = hi2c1.Instance;
+    uint32_t t;
+    t = 100000; while (I2Cx->SR2 & I2C_SR2_BUSY) if (!--t) return -1;
+    I2Cx->CR1 &= ~I2C_CR1_POS;
+    I2Cx->CR1 |= I2C_CR1_START;
+    t = 100000; while (!(I2Cx->SR1 & I2C_SR1_SB)) if (!--t) return -2;
+    I2Cx->DR = addr8 & ~1u;
+    t = 100000;
+    while (!(I2Cx->SR1 & I2C_SR1_ADDR)) {
+        if (I2Cx->SR1 & I2C_SR1_AF) { I2Cx->SR1 &= ~I2C_SR1_AF; I2Cx->CR1 |= I2C_CR1_STOP; return -3; }
+        if (!--t) { I2Cx->CR1 |= I2C_CR1_STOP; return -4; }
+    }
+    (void)I2Cx->SR1; (void)I2Cx->SR2;
+    uint8_t bytes[2] = { cmd, data };
+    for (int i = 0; i < 2; i++) {
+        t = 100000;
+        while (!(I2Cx->SR1 & I2C_SR1_TXE)) {
+            if (I2Cx->SR1 & I2C_SR1_AF) { I2Cx->SR1 &= ~I2C_SR1_AF; I2Cx->CR1 |= I2C_CR1_STOP; return -(5 + i); }
+            if (!--t) { I2Cx->CR1 |= I2C_CR1_STOP; return -8; }
+        }
+        I2Cx->DR = bytes[i];
+    }
+    t = 100000;
+    while (!(I2Cx->SR1 & I2C_SR1_BTF)) {
+        if (I2Cx->SR1 & I2C_SR1_AF) { I2Cx->SR1 &= ~I2C_SR1_AF; I2Cx->CR1 |= I2C_CR1_STOP; return -9; }
+        if (!--t) { I2Cx->CR1 |= I2C_CR1_STOP; return -10; }
+    }
+    I2Cx->CR1 |= I2C_CR1_STOP;
+    t = 100000; while (I2Cx->CR1 & I2C_CR1_STOP) if (!--t) break;
+    return 0;
+}
 /* USER CODE END 1 */
 

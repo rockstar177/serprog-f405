@@ -51,8 +51,9 @@ void serprog_poll(void)
     if (cmd == S_CMD_S_SPI_FREQ && rb_count(&rx_rb) < 4) return;
     if (cmd == S_CMD_S_PIN_STATE && rb_count(&rx_rb) < 1) return;
     if ((cmd == S_CMD_X_SMB_RD || cmd == S_CMD_X_SMB_BLK) && rb_count(&rx_rb) < 2) return;
-    if (rb_count(&rx_rb) < 1 && cmd == S_CMD_S_BUSTYPE)
-        return;
+    if (cmd == S_CMD_X_SMB_WB && rb_count(&rx_rb) < 3) return;
+    if (cmd == S_CMD_X_SMB_WR && rb_count(&rx_rb) < 4) return;
+    if (cmd == S_CMD_S_BUSTYPE && rb_count(&rx_rb) < 1) return;
     switch (cmd)
     {
         case S_CMD_NOP:
@@ -104,7 +105,7 @@ void serprog_poll(void)
         {
             uint8_t map[32]={0};
             rb_put(&tx_rb, S_ACK);
-            static const uint8_t cmds[] = { S_CMD_X_SMB_BLK, S_CMD_X_EDI_ID,S_CMD_X_SMB_RD, S_CMD_S_PIN_STATE, S_CMD_NOP, S_CMD_O_SPIOP,
+            static const uint8_t cmds[] = { S_CMD_X_SMB_WB, S_CMD_X_SMB_WR, S_CMD_X_SMB_BLK, S_CMD_X_EDI_ID,S_CMD_X_SMB_RD, S_CMD_S_PIN_STATE, S_CMD_NOP, S_CMD_O_SPIOP,
             S_CMD_Q_SERBUF, S_CMD_Q_CMDMAP, S_CMD_Q_IFACE, S_CMD_S_SPI_FREQ, S_CMD_SYNCNOP, S_CMD_Q_PGMNAME, S_CMD_S_BUSTYPE, S_CMD_Q_BUSTYPE };
             for (int j = 0; j < sizeof(cmds); ++j)
             {
@@ -220,6 +221,32 @@ void serprog_poll(void)
                 rb_put(&tx_rb, S_NAK);
         }*/
         break;
+        case S_CMD_X_SMB_WR:
+        {
+            uint8_t addr, cmd, lo, hi;
+            rb_get(&rx_rb, &addr);
+            rb_get(&rx_rb, &cmd);
+            rb_get(&rx_rb, &lo);
+            rb_get(&rx_rb, &hi);
+            int st = smbus_write_word(addr, cmd, (uint16_t)(lo | (hi << 8)));
+            if (st < 0) { HAL_I2C_DeInit(&hi2c1); HAL_I2C_Init(&hi2c1); }
+            rb_put(&tx_rb, S_ACK);
+            //rb_put(&tx_rb, (st == 0) ? 0x00 : 0xFF);
+            rb_put(&tx_rb, (uint8_t)st);
+        }
+        break;
+        case S_CMD_X_SMB_WB:
+        {
+            uint8_t addr, cmd, data;
+            rb_get(&rx_rb, &addr);
+            rb_get(&rx_rb, &cmd);
+            rb_get(&rx_rb, &data);
+            int st = smbus_write_byte(addr, cmd, data);
+            if (st < 0) { HAL_I2C_DeInit(&hi2c1); HAL_I2C_Init(&hi2c1); }
+            rb_put(&tx_rb, S_ACK);
+            rb_put(&tx_rb, (uint8_t)st);
+        }
+        break;
         case S_CMD_X_SMB_BLK:
         {
             uint8_t addr, cmd, buf[32];
@@ -235,6 +262,7 @@ void serprog_poll(void)
             }
             break;
         }
+        break;
         default:
             rb_put(&tx_rb, S_NAK);
         break;

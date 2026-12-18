@@ -43,6 +43,8 @@ void MX_I2C1_Init(void);
 /* USER CODE BEGIN Prototypes */
 int smbus_read_word (uint8_t addr, uint8_t cmd, uint8_t * out);
 int smbus_read_block(uint8_t addr, uint8_t cmd, uint8_t * out);
+int smbus_write_word(uint8_t addr8, uint8_t cmd, uint16_t val);
+int smbus_write_byte(uint8_t addr8, uint8_t cmd, uint8_t data);
 /* USER CODE END Prototypes */
 
 #ifdef __cplusplus

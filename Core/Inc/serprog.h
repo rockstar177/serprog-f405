@@ -23,6 +23,8 @@
 #define S_CMD_X_EDI_ID      0x80
 #define S_CMD_X_SMB_RD      0x81
 #define S_CMD_X_SMB_BLK     0x82
+#define S_CMD_X_SMB_WR      0x83
+#define S_CMD_X_SMB_WB      0x85
 
 void serprog_poll(void);
 bool serprog_active(void);

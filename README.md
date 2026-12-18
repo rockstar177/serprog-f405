@@ -23,8 +23,8 @@ Work in progress.
 | 4.1 | `S_SPI_FREQ` — SPI clock from 164 kHz to 21 MHz | ✔ |
 | 4.2 | `S_PIN_STATE` — release SCK, MOSI and CS (inputs, high-Z) | ✔ |
 | 5 | EDI access to ENE KB9012 (read-only), via flashrom's `KB9012 (EDI)` driver | ✔ |
-| 6 | I2C/SMBus on I2C1 (PB8/PB9) — SMBus read-word (battery telemetry); block read WIP | ✔ |
-| 7 | Smart battery service mode in the host tool (unseal, clear PF, seal), opt-in, for cell replacement | planned |
+| 6 | I2C/SMBus on I2C1 (PB8/PB9) — read-word + block read (battery telemetry and identity) | ✔ |
+| 7 | Smart-battery service — SMBus write-word/byte built and verified; unseal/clear-PF/reset pending the gauge's keys | partial |
 
 flashrom reads SPI flash chips, and the dump matches the reference image at every SPI clock
 up to 21 MHz. A full read of an 8 MiB W25Q64JV takes 1 min 26 s at 2.6 MHz and about 1 min 6 s
@@ -238,13 +238,54 @@ returns HAL_BUSY. The firmware recovers by re-initialising I2C1
 (`HAL_I2C_DeInit` / `HAL_I2C_Init`) after any non-OK status, so an
 unsupported register returns a clean NACK instead of wedging the bus.
 
-Block read (`S_CMD_X_SMB_BLK`, 0x82) is **work in progress**: reading a fixed
-33 bytes with `HAL_I2C_Mem_Read` over-reads short blocks and hangs the F4
-peripheral; a proper block read (count byte, then exactly N bytes) is needed.
+Block read (`S_CMD_X_SMB_BLK`, 0x82) returns an SMBus block: request
+`0x82 <addr> <cmd>`, reply `ACK <status> <n> <n data bytes>` (status 0x00 OK /
+0xFF error). It reads the count byte first, then exactly N bytes, so short blocks no
+longer over-read the F4. Used for the identity strings: ManufacturerName `0x20`,
+DeviceName `0x21`, DeviceChemistry `0x22`, and ManufacturerData `0x23` (which on the
+stock pack carries the per-cell voltages).
 
 On a Lenovo G580 battery (connector JBATT1): pins 1–2 = B+, pins 8–9 = GND;
 SMBus clock (`EC_SMCA`) and data (`EC_SMDA`) are two of the middle contacts.
 Wire SCL → clock, SDA → data, G → B−.
+
+## SMBus writes and service mode (stage 7)
+
+Two write commands drive the gauge directly:
+
+- `S_CMD_X_SMB_WR` (0x83) — SMBus **write-word**. Request `0x83 <addr> <cmd> <lo> <hi>`,
+  reply `ACK <status>`.
+- `S_CMD_X_SMB_WB` (0x85) — SMBus **write-byte**. Request `0x85 <addr> <cmd> <data>`,
+  reply `ACK <status>`.
+
+`status` is 0x00 on success, otherwise a signed error code sent as an unsigned byte
+(low byte of two's complement), telling you where the transfer stopped:
+
+| status | code | where it failed |
+|---|---|---|
+| 0x00 | 0 | OK |
+| 0xFF | −1 | bus busy at start |
+| 0xFE | −2 | START (SB) timeout |
+| 0xFD | −3 | NACK on the address |
+| 0xFA | −6 | NACK on the command byte |
+| 0xF9 | −7 | NACK on the first data byte |
+| 0xF7 | −9 | NACK on the last data byte |
+| 0xF6 | −10 | stop/BTF timeout |
+
+(The read commands keep their own status byte: `0x81` returns the HAL result 0–3, and
+`0x82` returns 0x00/0xFF — the encodings differ per command.)
+
+**What the gauge allows while sealed.** Writing a standard SBS register works: a
+write-word to `AtRate` (0x04) returns 0x00. Writing the control register
+`ManufacturerAccess` (0x00) does not — the gauge ACKs the command and earlier bytes
+but NACKs the final byte (status 0xF7), i.e. it accepts the frame and refuses to
+commit it. So the gauge is sealed on its control / data-flash channel while ordinary
+registers stay open.
+
+Service mode (unseal → clear PF → reset → seal) runs over the same `0x83` write-word;
+all that is missing is the gauge-specific unseal keys and protocol (and whether it
+needs PEC), which come from the controller's datasheet once the chip is identified by
+its marking. The write path is built and verified; the service steps wait on that.
 
 ## License
 
