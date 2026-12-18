@@ -24,7 +24,7 @@ Work in progress.
 | 4.2 | `S_PIN_STATE` — release SCK, MOSI and CS (inputs, high-Z) | ✔ |
 | 5 | EDI access to ENE KB9012 (read-only), via flashrom's `KB9012 (EDI)` driver | ✔ |
 | 6 | I2C/SMBus on I2C1 (PB8/PB9) — read-word + block read (battery telemetry and identity) | ✔ |
-| 7 | Smart-battery service — SMBus write-word/byte built and verified; unseal/clear-PF/reset pending the gauge's keys | partial |
+| 7 | Smart-battery service — write-word/byte (`0x83`/`0x85`), 2-word unseal (`0x86`) and 32-byte block write (`0x87`) built and verified; gauge identified as a TI bq8055a; unseal blocked on the pack's OEM key, not on code | partial |
 
 flashrom reads SPI flash chips, and the dump matches the reference image at every SPI clock
 up to 21 MHz. A full read of an 8 MiB W25Q64JV takes 1 min 26 s at 2.6 MHz and about 1 min 6 s
@@ -251,12 +251,19 @@ Wire SCL → clock, SDA → data, G → B−.
 
 ## SMBus writes and service mode (stage 7)
 
-Two write commands drive the gauge directly:
+Four write commands drive the gauge directly:
 
 - `S_CMD_X_SMB_WR` (0x83) — SMBus **write-word**. Request `0x83 <addr> <cmd> <lo> <hi>`,
   reply `ACK <status>`.
 - `S_CMD_X_SMB_WB` (0x85) — SMBus **write-byte**. Request `0x85 <addr> <cmd> <data>`,
   reply `ACK <status>`.
+- `S_CMD_X_SMB_UNSEAL` (0x86) — write **two key words** to `ManufacturerAccess` (0x00),
+  back to back. Request `0x86 <a_lo> <a_hi> <b_lo> <b_hi> <with_pec>`, reply `ACK <status>`.
+- `S_CMD_X_SMB_WBLK` (0x87) — fixed **32-byte block write**. Request
+  `0x87 <cmd> <32 data bytes> <with_pec>`, reply `ACK <status>`.
+
+`0x86` and `0x87` carry no `<addr>` byte: the gauge address is fixed at `0x16` in the
+firmware. `with_pec` (0/1) tells the firmware whether to append the CRC-8 PEC.
 
 `status` is 0x00 on success, otherwise a signed error code sent as an unsigned byte
 (low byte of two's complement), telling you where the transfer stopped:
@@ -282,10 +289,18 @@ but NACKs the final byte (status 0xF7), i.e. it accepts the frame and refuses to
 commit it. So the gauge is sealed on its control / data-flash channel while ordinary
 registers stay open.
 
-Service mode (unseal → clear PF → reset → seal) runs over the same `0x83` write-word;
-all that is missing is the gauge-specific unseal keys and protocol (and whether it
-needs PEC), which come from the controller's datasheet once the chip is identified by
-its marking. The write path is built and verified; the service steps wait on that.
+**Unseal.** The gauge is a TI bq8055a (bq8030/8050 family: SBS 1.1 + PEC). On this
+family the sealed→unsealed transition is a **2-word key written to `ManufacturerAccess`
+(0x00)**, which `0x86` does. The datasheet default keys (`0x0414` / `0x3672`) are NACKed,
+so the pack's OEM (Lenovo) changed them. A host-side probe
+([tools/bq_unseal.py](tools/bq_unseal.py)) also checked for a SHA-1 challenge/response
+unseal (present on newer bq30z/bq40z gauges): no register returns an HMAC-shaped
+response, so this chip exposes no reachable SHA-1 unseal — the lock is the unknown
+2-word OEM key, and brute-forcing 32 bits over SMBus is not practical.
+
+So the write path and the unseal command are built and verified, but service mode
+(unseal → clear-PF → reset) is blocked on the pack's OEM key rather than on any missing
+code. Read access to the battery is complete; this is where the write side stands.
 
 ## License
 

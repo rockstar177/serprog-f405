@@ -25,6 +25,8 @@
 #define S_CMD_X_SMB_BLK     0x82
 #define S_CMD_X_SMB_WR      0x83
 #define S_CMD_X_SMB_WB      0x85
+#define S_CMD_X_SMB_UNSEAL  0x86
+#define S_CMD_X_SMB_WBLK    0x87
 
 void serprog_poll(void);
 bool serprog_active(void);

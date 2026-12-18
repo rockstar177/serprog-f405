@@ -39,4 +39,6 @@ resource SDCARD_CS 1 C14
 resource PINIO 1 C09
 resource OSD_CS 1 B12
 resource GYRO_EXTI 1 C04
-resource GYRO_CS 1 A04 
+resource GYRO_CS 1 A04
+
+
